@@ -1,42 +1,61 @@
 @import "tailwindcss";
 
+/* ───────────── Tokens ───────────── */
 :root {
-  --fondo: #f6f5f2;
-  --superficie: #ffffff;
-  --texto: #1c1b19;
-  --suave: #6b6862;
-  --borde: #e3e0da;
-  --acento: #2f5d50;
+  color-scheme: light dark;
+  --fondo: #f4f1ea;
+  --fondo-2: #ebe6db;
+  --superficie: #fffdf8;
+  --texto: #1d1c18;
+  --suave: #6d685e;
+  --borde: #e2dccf;
+  --acento: #24564a;
   --acento-texto: #ffffff;
-  --chip: #ecebe6;
+  --acento-2: #c0673a;
+  --chip: #ece7dc;
   --peligro: #b3261e;
+  /* ilustraciones */
+  --trazo: #2b2a25;
+  --piel: #fbf6ee;
+  --ropa: #d9e3dc;
+  --sombra: 0 1px 2px rgb(40 30 10 / 0.05), 0 8px 24px -12px rgb(40 30 10 / 0.18);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --fondo: #141412;
-    --superficie: #1d1d1a;
-    --texto: #ecebe6;
-    --suave: #a19d95;
-    --borde: #34332f;
-    --acento: #7fb8a4;
-    --acento-texto: #10201b;
-    --chip: #2a2a26;
+    --fondo: #12130f;
+    --fondo-2: #1a1b16;
+    --superficie: #1c1d18;
+    --texto: #eeebe3;
+    --suave: #a6a195;
+    --borde: #2f302a;
+    --acento: #8cc5b2;
+    --acento-texto: #0f201b;
+    --acento-2: #e59a6c;
+    --chip: #272822;
     --peligro: #f2b8b5;
+    --trazo: #e7e2d6;
+    --piel: #26271f;
+    --ropa: #243630;
+    --sombra: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 30px -14px rgb(0 0 0 / 0.7);
   }
 }
 
 @theme inline {
   --color-fondo: var(--fondo);
+  --color-fondo-2: var(--fondo-2);
   --color-superficie: var(--superficie);
   --color-texto: var(--texto);
   --color-suave: var(--suave);
   --color-borde: var(--borde);
   --color-acento: var(--acento);
   --color-acento-texto: var(--acento-texto);
+  --color-acento-2: var(--acento-2);
   --color-chip: var(--chip);
   --color-peligro: var(--peligro);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-display: var(--font-fraunces), Georgia, serif;
+  --shadow-suave: var(--sombra);
 }
 
 body {
@@ -44,29 +63,153 @@ body {
   color: var(--texto);
 }
 
+::selection {
+  background: color-mix(in oklab, var(--acento) 30%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+}
+
+/* ───────────── Componentes ───────────── */
 @layer components {
   .tarjeta {
-    @apply rounded-xl border border-borde bg-superficie;
+    @apply rounded-2xl border border-borde bg-superficie shadow-suave;
   }
   .boton {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-acento px-4 py-2 text-sm font-medium text-acento-texto transition hover:opacity-90 disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-acento px-4 py-2.5 text-sm font-medium text-acento-texto shadow-sm transition hover:brightness-110 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50;
   }
   .boton-sec {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-borde bg-superficie px-4 py-2 text-sm font-medium transition hover:bg-chip disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-borde bg-superficie px-4 py-2.5 text-sm font-medium transition hover:bg-chip active:scale-[0.98] disabled:opacity-50;
   }
   .boton-peligro {
-    @apply inline-flex items-center justify-center rounded-lg border border-peligro px-4 py-2 text-sm font-medium text-peligro transition hover:bg-peligro/10;
+    @apply inline-flex items-center justify-center rounded-xl border border-peligro/50 px-4 py-2.5 text-sm font-medium text-peligro transition hover:bg-peligro/10;
   }
   .campo {
-    @apply w-full rounded-lg border border-borde bg-superficie px-3 py-2 text-sm outline-none focus:border-acento focus:ring-2 focus:ring-acento/30;
+    @apply w-full rounded-xl border border-borde bg-superficie px-3.5 py-2.5 text-sm outline-none transition placeholder:text-suave/70 focus:border-acento focus:ring-4 focus:ring-acento/15;
   }
   .etiqueta {
-    @apply mb-1 block text-sm font-medium;
+    @apply mb-1.5 block text-sm font-medium;
   }
   .chip {
-    @apply inline-flex items-center gap-1 rounded-full border border-transparent bg-chip px-3 py-1 text-sm transition hover:border-borde;
+    @apply inline-flex items-center gap-1.5 rounded-full border border-transparent bg-chip px-3 py-1.5 text-sm transition hover:border-borde;
   }
   .chip-activo {
-    @apply border-acento bg-acento text-acento-texto;
+    @apply border-acento bg-acento text-acento-texto hover:border-acento;
+  }
+  .titulo-display {
+    font-family: var(--font-display);
+    font-optical-sizing: auto;
+    font-variation-settings: "SOFT" 50;
+    letter-spacing: -0.02em;
+  }
+}
+
+/* ───────────── Fondo con grano y halo (login y portada) ───────────── */
+.fondo-halo {
+  background:
+    radial-gradient(60% 50% at 15% 10%, color-mix(in oklab, var(--acento) 18%, transparent), transparent 70%),
+    radial-gradient(50% 45% at 90% 90%, color-mix(in oklab, var(--acento-2) 16%, transparent), transparent 70%),
+    var(--fondo);
+}
+
+/* ───────────── Animaciones (solo si el usuario no pide menos movimiento) ───────────── */
+@keyframes aparecer {
+  from { opacity: 0; translate: 0 10px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .aparece {
+    animation: aparecer 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+
+  /* Escalonado de tarjetas: sibling-index() donde exista, :nth-child como respaldo */
+  .escalonado > * {
+    --paso: 40ms;
+    animation: aparecer 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  @supports (animation-delay: calc(sibling-index() * 0.1s)) {
+    .escalonado > * {
+      animation-delay: calc(min(sibling-index(), 16) * var(--paso));
+    }
+  }
+  @supports not (animation-delay: calc(sibling-index() * 0.1s)) {
+    .escalonado > :nth-child(1) { animation-delay: 40ms; }
+    .escalonado > :nth-child(2) { animation-delay: 80ms; }
+    .escalonado > :nth-child(3) { animation-delay: 120ms; }
+    .escalonado > :nth-child(4) { animation-delay: 160ms; }
+    .escalonado > :nth-child(5) { animation-delay: 200ms; }
+    .escalonado > :nth-child(6) { animation-delay: 240ms; }
+    .escalonado > :nth-child(7) { animation-delay: 280ms; }
+    .escalonado > :nth-child(8) { animation-delay: 320ms; }
+    .escalonado > :nth-child(n + 9) { animation-delay: 360ms; }
+  }
+}
+
+/* ───────────── Cajón de filtros en móvil (dialog + scroll-snap) ───────────── */
+.Cajon {
+  --cajon-ancho: min(22rem, 88dvw, 100dvw - 24px);
+  --cajon-fondo: 0;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  overflow: visible;
+  color: inherit;
+}
+.Cajon::backdrop {
+  background: #000;
+  opacity: calc(var(--cajon-fondo) / 2);
+}
+.Cajon-scroller {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--cajon-ancho) 100%;
+  overflow-x: scroll;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .Cajon-scroller {
+    scroll-behavior: smooth;
+  }
+}
+.Cajon-scroller::after {
+  content: "";
+  scroll-snap-align: end;
+  scroll-initial-target: nearest;
+}
+.Cajon-hoja {
+  height: 100svh;
+  overflow-y: auto;
+  scroll-snap-align: start;
+  scrollbar-width: thin;
+  background: var(--superficie);
+  border-right: 1px solid var(--borde);
+}
+@supports (animation-timeline: scroll()) {
+  .Cajon {
+    timeline-scope: --cajon-fade;
+    animation: cajon-fondo linear both;
+    animation-timeline: --cajon-fade;
+  }
+  .Cajon-scroller {
+    scroll-timeline: --cajon-fade x;
+  }
+  @property --cajon-fondo {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 0;
+  }
+  @keyframes cajon-fondo {
+    0% { --cajon-fondo: 1; }
+    100% { --cajon-fondo: 0; }
   }
 }

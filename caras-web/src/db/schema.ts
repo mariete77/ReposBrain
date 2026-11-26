@@ -1,5 +1,6 @@
 import {
   bigint,
+  customType,
   boolean,
   index,
   integer,
@@ -181,3 +182,13 @@ export const auditoria = pgTable(
   },
   (t) => [index("auditoria_fecha_idx").on(t.createdAt)],
 );
+
+/** Fotos guardadas dentro de Postgres (ALMACEN=bd). */
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+
+export const imagenes = pgTable("imagenes", {
+  clave: text("clave").primaryKey(),
+  datos: bytea("datos").notNull(),
+  bytes: integer("bytes").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

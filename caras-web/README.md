@@ -16,7 +16,7 @@ Catálogo privado de fotos para uso docente. El cliente sube fotos, les pone nom
 ## Stack
 
 Next.js 16 · Neon (Postgres) + Drizzle · Better Auth (2FA por email) · sharp ·
-Cloudflare R2 (opcional) · IA de visión por API compatible con OpenAI.
+fotos dentro de Neon (o Cloudflare R2) · IA de visión por API compatible con OpenAI.
 
 ## Desarrollo local (sin cuentas)
 
@@ -40,7 +40,7 @@ Con `VISION_PROVEEDOR=simulado`, no se envían fotos a ninguna IA y los rasgos s
    Para fotos reales, usa un proveedor con contrato de tratamiento de datos, sin
    entrenamiento con tus datos y con procesamiento en la UE (p. ej. Gemini en Vertex AI, región europe-west).
    El gateway de opencode Zen solo vale para pruebas.
-4. **Fotos:** `ALMACEN=r2` con un bucket privado en jurisdicción UE.
+4. **Fotos:** por defecto (`ALMACEN=bd`) se guardan dentro de Neon (~340 KB por foto; 500 fotos ≈ 170 MB). Si el catálogo crece mucho, `ALMACEN=r2` con un bucket privado en jurisdicción UE.
 5. **Vercel:** plan Pro (el gratuito no permite uso comercial). Añade todas las variables de `.env.example`.
 6. Crea la cuenta del cliente con `npm run crear-usuario` apuntando a la `DATABASE_URL` de Neon.
 

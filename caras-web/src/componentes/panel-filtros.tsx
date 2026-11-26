@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { etiqueta, NO_VISIBLE, type DefRasgo } from "@/lib/rasgos";
 
 type Props = {
@@ -17,6 +17,7 @@ export function PanelFiltros({ defs, cuenta, proyectos }: Props) {
   const sp = useSearchParams();
   const [pendiente, startTransition] = useTransition();
   const [texto, setTexto] = useState(sp.get("q") ?? "");
+  const uid = useId();
 
   function navegar(cambiar: (p: URLSearchParams) => void) {
     const p = new URLSearchParams(sp.toString());
@@ -38,21 +39,21 @@ export function PanelFiltros({ defs, cuenta, proyectos }: Props) {
   const activos = [...sp.keys()].filter((k) => k.startsWith("r.")).length + (sp.get("q") ? 1 : 0) + (sp.get("rev") ? 1 : 0);
 
   return (
-    <aside className={`space-y-5 ${pendiente ? "opacity-70" : ""}`}>
+    <div className={`space-y-6 transition-opacity ${pendiente ? "opacity-60" : ""}`}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           navegar((p) => (texto.trim() ? p.set("q", texto.trim()) : p.delete("q")));
         }}
       >
-        <label className="etiqueta" htmlFor="q">Buscar en nombre, descripción o notas</label>
-        <input id="q" className="campo" placeholder="p. ej. Foto 1, cicatriz…" value={texto} onChange={(e) => setTexto(e.target.value)} />
+        <label className="etiqueta" htmlFor={`${uid}-q`}>Buscar en nombre, descripción o notas</label>
+        <input id={`${uid}-q`} type="search" className="campo" placeholder="p. ej. Foto 1, cicatriz…" value={texto} onChange={(e) => setTexto(e.target.value)} />
       </form>
 
       {proyectos && proyectos.length > 0 && (
         <div>
-          <label className="etiqueta" htmlFor="p">Proyecto</label>
-          <select id="p" className="campo" value={sp.get("p") ?? ""}
+          <label className="etiqueta" htmlFor={`${uid}-p`}>Proyecto</label>
+          <select id={`${uid}-p`} className="campo" value={sp.get("p") ?? ""}
             onChange={(e) => navegar((p) => (e.target.value ? p.set("p", e.target.value) : p.delete("p")))}>
             <option value="">Todos</option>
             {proyectos.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
@@ -65,7 +66,7 @@ export function PanelFiltros({ defs, cuenta, proyectos }: Props) {
         const valores = d.tipo === "si_no" ? ["si", "no"] : d.opciones;
         return (
           <fieldset key={d.clave}>
-            <legend className="etiqueta">{d.nombre}</legend>
+            <legend className="mb-2 text-xs font-semibold uppercase tracking-wider text-suave">{d.nombre}</legend>
             <div className="flex flex-wrap gap-2">
               {valores.map((v) => {
                 const n = cuenta[d.clave]?.[v] ?? 0;
@@ -86,7 +87,7 @@ export function PanelFiltros({ defs, cuenta, proyectos }: Props) {
       })}
 
       <fieldset>
-        <legend className="etiqueta">Revisión</legend>
+        <legend className="mb-2 text-xs font-semibold uppercase tracking-wider text-suave">Revisión</legend>
         <div className="flex gap-2">
           {(["si", "no"] as const).map((v) => (
             <button key={v} type="button" aria-pressed={sp.get("rev") === v}
@@ -104,6 +105,6 @@ export function PanelFiltros({ defs, cuenta, proyectos }: Props) {
           Quitar filtros ({activos})
         </button>
       )}
-    </aside>
+    </div>
   );
 }
