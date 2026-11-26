@@ -11,8 +11,8 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
       <header className="sticky top-0 z-20 border-b border-borde/70 bg-fondo/80 backdrop-blur-md">
         <nav aria-label="Principal" className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
           <Link href="/" className="titulo-display flex items-center gap-2 text-xl">
-            <span className="grid size-8 place-items-center rounded-xl bg-acento text-sm text-acento-texto" aria-hidden>C</span>
-            Caras
+            <span className="grid size-8 place-items-center rounded-xl bg-acento text-sm text-acento-texto" aria-hidden>S</span>
+            Sujetos
           </Link>
           <div className="order-last w-full sm:order-none sm:ml-6 sm:w-auto">
             <Navegacion />

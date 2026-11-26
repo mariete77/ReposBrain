@@ -14,7 +14,7 @@ import { enviarEmail, htmlCodigo } from "./email";
  * - Límites de intentos guardados en la BD (sirven en serverless).
  */
 export const auth = betterAuth({
-  appName: "Caras",
+  appName: "Sujetos",
   secret: process.env.BETTER_AUTH_SECRET,
   baseURL: process.env.BETTER_AUTH_URL,
   database: drizzleAdapter(db, {
@@ -57,7 +57,7 @@ export const auth = betterAuth({
   },
   plugins: [
     twoFactor({
-      issuer: "Caras",
+      issuer: "Sujetos",
       otpOptions: {
         period: 5,
         digits: 6,
@@ -66,8 +66,8 @@ export const auth = betterAuth({
         async sendOTP({ user, otp }) {
           await enviarEmail({
             para: user.email,
-            asunto: `Tu código de acceso a Caras: ${otp}`,
-            texto: `Tu código para entrar en Caras es ${otp}. Caduca en 5 minutos.`,
+            asunto: `Tu código de acceso a Sujetos: ${otp}`,
+            texto: `Tu código para entrar en Sujetos es ${otp}. Caduca en 5 minutos.`,
             html: htmlCodigo(otp),
           });
         },
@@ -85,8 +85,8 @@ export const auth = betterAuth({
         if (process.env.CARAS_AVISO_ENTRADA !== "0") {
           await enviarEmail({
             para: u.email,
-            asunto: "Nuevo acceso a Caras",
-            texto: `Se ha entrado en tu cuenta de Caras el ${new Date().toLocaleString("es-ES", { timeZone: "Europe/Madrid" })}${ip ? ` desde la IP ${ip}` : ""}. Si no has sido tú, cambia la contraseña.`,
+            asunto: "Nuevo acceso a Sujetos",
+            texto: `Se ha entrado en tu cuenta de Sujetos el ${new Date().toLocaleString("es-ES", { timeZone: "Europe/Madrid" })}${ip ? ` desde la IP ${ip}` : ""}. Si no has sido tú, cambia la contraseña.`,
           }).catch((e) => console.error("Aviso de entrada no enviado:", e));
         }
       }

@@ -1,4 +1,4 @@
-# Caras (web)
+# Sujetos (web)
 
 Catálogo privado de fotos para uso docente. El cliente sube fotos, les pone nombre
 ("Foto 1"…), una IA describe los rasgos físicos visibles y luego se filtra:

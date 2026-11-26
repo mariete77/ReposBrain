@@ -70,7 +70,7 @@ export default async function Buscar({ searchParams }: PageProps<"/">) {
         <div className="relative z-10 max-w-2xl">
           <p className="text-sm text-suave">{saludo()}{nombre ? `, ${nombre}` : ""}</p>
           <h1 className="titulo-display mt-1 text-4xl leading-tight sm:text-5xl">
-            ¿Qué rasgos <em className="text-acento">buscas hoy?</em>
+            Base de datos <em className="text-acento">Fotos</em>
           </h1>
           <p className="mt-2 text-suave">Elige rasgos en los filtros y verás al instante todas las fotos que los cumplen.</p>
         </div>

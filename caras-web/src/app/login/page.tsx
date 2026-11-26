@@ -94,7 +94,7 @@ export default function Login() {
     <main className="fondo-halo grid min-h-svh lg:grid-cols-[1.1fr_1fr]">
       {/* Panel visual (escritorio) */}
       <section className="relative hidden h-svh overflow-hidden border-r border-borde px-12 py-10 lg:flex lg:flex-col lg:justify-between" aria-hidden>
-        <p className="titulo-display flex items-center gap-2 text-2xl"><span className="grid size-8 place-items-center rounded-xl bg-acento text-sm text-acento-texto">C</span>Caras</p>
+        <p className="titulo-display flex items-center gap-2 text-2xl"><span className="grid size-8 place-items-center rounded-xl bg-acento text-sm text-acento-texto">S</span>Sujetos</p>
         <div className="max-w-xl py-6">
           <h2 className="titulo-display text-5xl leading-[1.05] xl:text-6xl">
             Cada rasgo,<br />
@@ -113,7 +113,7 @@ export default function Login() {
       {/* Formulario */}
       <section className="flex flex-col items-center justify-center px-4 py-10 sm:px-8">
         <p className="titulo-display mb-6 flex items-center gap-2 text-xl lg:hidden">
-          <span className="grid size-8 place-items-center rounded-xl bg-acento text-sm text-acento-texto" aria-hidden>C</span>Caras
+          <span className="grid size-8 place-items-center rounded-xl bg-acento text-sm text-acento-texto" aria-hidden>S</span>Sujetos
         </p>
         <div className="mb-8 flex items-end gap-2 lg:hidden" aria-hidden>
           {RETRATOS.slice(0, 3).map((p, i) => (

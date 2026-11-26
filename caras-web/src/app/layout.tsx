@@ -6,7 +6,7 @@ const geist = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"], axes: ["opsz", "SOFT"] });
 
 export const metadata: Metadata = {
-  title: "Caras",
+  title: "Sujetos",
   description: "Catálogo privado de fotos con filtrado por rasgos.",
   robots: { index: false, follow: false },
 };

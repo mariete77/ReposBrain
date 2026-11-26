@@ -13,7 +13,7 @@ type Email = { para: string; asunto: string; texto: string; html?: string };
 
 export async function enviarEmail(e: Email): Promise<void> {
   const proveedor = process.env.EMAIL_PROVEEDOR ?? "consola";
-  const desde = process.env.EMAIL_FROM ?? "Caras <no-responder@localhost>";
+  const desde = process.env.EMAIL_FROM ?? "Sujetos <no-responder@localhost>";
 
   switch (proveedor) {
     case "smtp": {
@@ -62,7 +62,7 @@ export async function enviarEmail(e: Email): Promise<void> {
 
 export function htmlCodigo(codigo: string): string {
   return `<div style="font-family:system-ui,sans-serif;max-width:420px">
-  <p>Tu código para entrar en <b>Caras</b> es:</p>
+  <p>Tu código para entrar en <b>Sujetos</b> es:</p>
   <p style="font-size:32px;letter-spacing:8px;font-weight:700;margin:16px 0">${codigo}</p>
   <p style="color:#666">Caduca en 5 minutos y solo sirve una vez. Si no has intentado entrar, cambia tu contraseña.</p>
 </div>`;
