@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+:root {
+  --fondo: #f6f5f2;
+  --superficie: #ffffff;
+  --texto: #1c1b19;
+  --suave: #6b6862;
+  --borde: #e3e0da;
+  --acento: #2f5d50;
+  --acento-texto: #ffffff;
+  --chip: #ecebe6;
+  --peligro: #b3261e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fondo: #141412;
+    --superficie: #1d1d1a;
+    --texto: #ecebe6;
+    --suave: #a19d95;
+    --borde: #34332f;
+    --acento: #7fb8a4;
+    --acento-texto: #10201b;
+    --chip: #2a2a26;
+    --peligro: #f2b8b5;
+  }
+}
+
+@theme inline {
+  --color-fondo: var(--fondo);
+  --color-superficie: var(--superficie);
+  --color-texto: var(--texto);
+  --color-suave: var(--suave);
+  --color-borde: var(--borde);
+  --color-acento: var(--acento);
+  --color-acento-texto: var(--acento-texto);
+  --color-chip: var(--chip);
+  --color-peligro: var(--peligro);
+  --font-sans: var(--font-geist-sans);
+}
+
+body {
+  background: var(--fondo);
+  color: var(--texto);
+}
+
+@layer components {
+  .tarjeta {
+    @apply rounded-xl border border-borde bg-superficie;
+  }
+  .boton {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-acento px-4 py-2 text-sm font-medium text-acento-texto transition hover:opacity-90 disabled:opacity-50;
+  }
+  .boton-sec {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-borde bg-superficie px-4 py-2 text-sm font-medium transition hover:bg-chip disabled:opacity-50;
+  }
+  .boton-peligro {
+    @apply inline-flex items-center justify-center rounded-lg border border-peligro px-4 py-2 text-sm font-medium text-peligro transition hover:bg-peligro/10;
+  }
+  .campo {
+    @apply w-full rounded-lg border border-borde bg-superficie px-3 py-2 text-sm outline-none focus:border-acento focus:ring-2 focus:ring-acento/30;
+  }
+  .etiqueta {
+    @apply mb-1 block text-sm font-medium;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full border border-transparent bg-chip px-3 py-1 text-sm transition hover:border-borde;
+  }
+  .chip-activo {
+    @apply border-acento bg-acento text-acento-texto;
+  }
+}
