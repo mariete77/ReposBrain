@@ -70,8 +70,13 @@ export async function analizarImagen(jpeg: Buffer, defs: DefRasgo[]): Promise<Re
     headers["x-opencode-session"] = process.env.VISION_SESION ?? "caras-dev";
   }
 
+  const esOpenRouter = base.includes("openrouter.ai");
+  if (esOpenRouter) headers["X-Title"] = "Sujetos";
+
   const cuerpo = {
     model: modelo,
+    // OpenRouter: solo proveedores que no guardan ni entrenan con las fotos.
+    ...(esOpenRouter ? { provider: { data_collection: "deny", zdr: true } } : {}),
     temperature: 0,
     response_format: { type: "json_object" },
     messages: [
