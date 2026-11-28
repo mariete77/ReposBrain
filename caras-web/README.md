@@ -39,6 +39,7 @@ Con `VISION_PROVEEDOR=simulado`, no se envían fotos a ninguna IA y los rasgos s
 3. **IA:** `VISION_PROVEEDOR=openai`, `VISION_BASE_URL`, `VISION_API_KEY` y `VISION_MODELO`.
    Para fotos reales, usa un proveedor con contrato de tratamiento de datos, sin
    entrenamiento con tus datos y con procesamiento en la UE (p. ej. Gemini en Vertex AI, región europe-west).
+   En uso: Gemini de pago (AI Studio), `VISION_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai`, `VISION_MODELO=gemini-3.8-flash` (~9 s/foto). El plan gratuito no se puede usar con usuarios en la UE.
    El gateway de opencode Zen solo vale para pruebas.
 4. **Fotos:** por defecto (`ALMACEN=bd`) se guardan dentro de Neon (~340 KB por foto; 500 fotos ≈ 170 MB). Si el catálogo crece mucho, `ALMACEN=r2` con un bucket privado en jurisdicción UE.
 5. **Vercel:** plan Pro (el gratuito no permite uso comercial). Añade todas las variables de `.env.example`.
