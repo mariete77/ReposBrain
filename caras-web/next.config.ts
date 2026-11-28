@@ -31,6 +31,29 @@ const cabeceras = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["sharp", "pg"],
+  // Que el empaquetado de Vercel no arrastre herramientas de desarrollo ni datos locales
+  // (el límite de una función es 500 MB).
+  outputFileTracingExcludes: {
+    "*": [
+      ".data/**",
+      ".next/cache/**",
+      "drizzle/**",
+      "scripts/**",
+      "node_modules/@next/swc-*/**",
+      "node_modules/@electric-sql/**",
+      "node_modules/typescript/**",
+      "node_modules/esbuild/**",
+      "node_modules/@esbuild/**",
+      "node_modules/drizzle-kit/**",
+      "node_modules/eslint*/**",
+      "node_modules/@eslint/**",
+      "node_modules/@typescript-eslint/**",
+      "node_modules/@tailwindcss/**",
+      "node_modules/tailwindcss/**",
+      "node_modules/lightningcss*/**",
+      "node_modules/tsx/**",
+    ],
+  },
   async headers() {
     return [{ source: "/:path*", headers: cabeceras }];
   },

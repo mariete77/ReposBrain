@@ -14,7 +14,7 @@ import { db, schema } from "@/db";
  *           R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_JURISDICCION=eu)
  * Las claves son UUID: nunca el nombre original del fichero.
  */
-const DIR_LOCAL = path.join(process.cwd(), ".data", "fotos");
+const DIR_LOCAL = path.join(/* turbopackIgnore: true */ process.cwd(), ".data", "fotos");
 
 const modo = () => process.env.ALMACEN ?? "bd";
 const usaR2 = () => modo() === "r2";
