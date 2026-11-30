@@ -11,6 +11,7 @@ export type SujetoTarjeta = {
   /** Hasta 4 fotos para el mosaico. */
   fotos: string[];
   totalFotos: number;
+  totalRelaciones: number;
   proyecto?: string;
 };
 
@@ -49,11 +50,16 @@ export function TarjetaSujeto({ sujeto, defs }: { sujeto: SujetoTarjeta; defs: D
       <Mosaico fotos={sujeto.fotos} nombre={sujeto.nombre} />
       <div className="space-y-2 p-3">
         <div className="flex items-baseline justify-between gap-2">
-          <h3 className="truncate font-medium">{sujeto.nombre}</h3>
+          <h3 className="min-w-0 truncate font-medium">{sujeto.nombre}</h3>
           <span className="shrink-0 text-xs text-suave">
             {sujeto.totalFotos} foto{sujeto.totalFotos === 1 ? "" : "s"}
           </span>
         </div>
+        {sujeto.totalRelaciones > 0 && (
+          <p className="text-xs text-suave">
+            {sujeto.totalRelaciones === 1 ? "1 relación" : `${sujeto.totalRelaciones} relaciones`}
+          </p>
+        )}
         {sujeto.proyecto && <p className="truncate text-xs text-suave">{sujeto.proyecto}</p>}
         <ul className="flex flex-wrap gap-1" aria-label="Rasgos combinados">
           {rasgos.slice(0, 4).map((r) => (

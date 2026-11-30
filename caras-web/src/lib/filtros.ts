@@ -127,6 +127,8 @@ export type SujetoDeLista = {
   fotos: string[];
   /** Total de fotos del sujeto. */
   totalFotos: number;
+  /** Cuántas relaciones tiene con otros sujetos (suma de ambos lados). */
+  totalRelaciones: number;
 };
 
 /** Igual que `buscarFotos`, pero sobre los rasgos combinados de cada sujeto. */
@@ -167,9 +169,25 @@ export async function buscarSujetos(f: Filtros, defs: DefRasgo[], limite = 200):
     lista.push(fo.id);
     porSujeto.set(fo.sujetoId, lista);
   }
+  // Una sola consulta extra: las relaciones se guardan con sujetoA < sujetoB,
+  // pero un sujeto puede estar en cualquiera de los dos lados.
+  const pares = await db
+    .select({ a: schema.relaciones.sujetoA, b: schema.relaciones.sujetoB })
+    .from(schema.relaciones)
+    .where(
+      or(
+        inArray(schema.relaciones.sujetoA, filas.map((s) => s.id)),
+        inArray(schema.relaciones.sujetoB, filas.map((s) => s.id)),
+      ),
+    );
+  const relaciones = new Map<string, number>();
+  for (const p of pares) {
+    relaciones.set(p.a, (relaciones.get(p.a) ?? 0) + 1);
+    relaciones.set(p.b, (relaciones.get(p.b) ?? 0) + 1);
+  }
   return filas.map((s) => {
     const ids = porSujeto.get(s.id) ?? [];
-    return { ...s, fotos: ids.slice(0, 4), totalFotos: ids.length };
+    return { ...s, fotos: ids.slice(0, 4), totalFotos: ids.length, totalRelaciones: relaciones.get(s.id) ?? 0 };
   });
 }
 

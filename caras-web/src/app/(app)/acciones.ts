@@ -11,6 +11,7 @@ import { analizarVarias, marcarPendientes, rasgosActivos } from "@/lib/analisis"
 import { registrar } from "@/lib/auditoria";
 import { confianzaMedia, motivoProhibido, normalizar, valoresPermitidos } from "@/lib/rasgos";
 import { exigirUsuario } from "@/lib/sesion";
+import { ordenarPar } from "@/lib/relaciones-catalogo";
 import { recalcularSujeto, recalcularSujetos } from "@/lib/sujetos";
 
 export type Resultado = { ok: boolean; mensaje?: string };
@@ -264,6 +265,148 @@ export async function cambiarSujetoDeFoto(fotoId: string, sujetoId: string | nul
   revalidatePath(`/proyectos/${foto.proyectoId}`);
   for (const s of [foto.sujetoId, destino]) if (s) revalidatePath(`/sujetos/${s}`);
   return { ok: true };
+}
+
+/* ─────────────── Relaciones entre sujetos (siempre a mano) ─────────────── */
+
+/** Vuelve a pintar las fichas de los dos sujetos de una relación. */
+async function revalidarRelacion(sujetoA: string, sujetoB: string) {
+  revalidatePath(`/sujetos/${sujetoA}`);
+  revalidatePath(`/sujetos/${sujetoB}`);
+}
+
+/**
+ * Crea una relación entre dos sujetos del MISMO proyecto. La app nunca la
+ * propone: el usuario elige los dos sujetos y el tipo.
+ */
+export async function crearRelacion(
+  sujetoId: string,
+  otroSujetoId: string,
+  tipoId: number,
+  nota?: string,
+): Promise<Resultado> {
+  const u = await exigirUsuario();
+  if (!esUuid(sujetoId) || !esUuid(otroSujetoId)) return { ok: false, mensaje: "Sujeto no válido." };
+  if (sujetoId === otroSujetoId) return { ok: false, mensaje: "Un sujeto no se puede relacionar consigo mismo." };
+  if (!Number.isInteger(tipoId)) return { ok: false, mensaje: "Tipo de relación no válido." };
+
+  const sujetos = await db
+    .select({ id: schema.sujetos.id, proyectoId: schema.sujetos.proyectoId })
+    .from(schema.sujetos)
+    .where(inArray(schema.sujetos.id, [sujetoId, otroSujetoId]));
+  if (sujetos.length !== 2) return { ok: false, mensaje: "Alguno de los sujetos no existe." };
+  if (sujetos[0].proyectoId !== sujetos[1].proyectoId) {
+    return { ok: false, mensaje: "Los dos sujetos tienen que ser del mismo proyecto." };
+  }
+
+  const [tipo] = await db
+    .select({ id: schema.tiposRelacion.id })
+    .from(schema.tiposRelacion)
+    .where(and(eq(schema.tiposRelacion.id, tipoId), eq(schema.tiposRelacion.activo, true)));
+  if (!tipo) return { ok: false, mensaje: "Ese tipo de relación no existe o está desactivado." };
+
+  const [a, b] = ordenarPar(sujetoId, otroSujetoId);
+  const [yaEsta] = await db
+    .select({ id: schema.relaciones.id })
+    .from(schema.relaciones)
+    .where(and(eq(schema.relaciones.sujetoA, a), eq(schema.relaciones.sujetoB, b), eq(schema.relaciones.tipoId, tipoId)));
+  if (yaEsta) return { ok: false, mensaje: "Ya están relacionados así" };
+
+  let nueva: { id: string } | undefined;
+  try {
+    [nueva] = await db
+      .insert(schema.relaciones)
+      .values({
+        proyectoId: sujetos[0].proyectoId,
+        sujetoA: a,
+        sujetoB: b,
+        tipoId,
+        nota: nota?.trim().slice(0, 1000) || null,
+      })
+      .returning({ id: schema.relaciones.id });
+  } catch (e) {
+    // Carrera con otra pestaña: el unique lo frena.
+    if ((e as { code?: string }).code === "23505") return { ok: false, mensaje: "Ya están relacionados así" };
+    throw e;
+  }
+
+  await registrar({ userId: u.id, accion: "crear_relacion", objeto: nueva?.id ?? null, detalle: { a, b, tipo: tipoId } });
+  await revalidarRelacion(a, b);
+  return { ok: true, mensaje: "Relación añadida." };
+}
+
+export async function editarNotaRelacion(id: string, _: Resultado | null, fd: FormData): Promise<Resultado> {
+  const u = await exigirUsuario();
+  if (!esUuid(id)) return { ok: false, mensaje: "Relación no válida." };
+  const [rel] = await db
+    .update(schema.relaciones)
+    .set({ nota: texto(fd, "nota", 1000) || null })
+    .where(eq(schema.relaciones.id, id))
+    .returning({ a: schema.relaciones.sujetoA, b: schema.relaciones.sujetoB });
+  if (!rel) return { ok: false, mensaje: "La relación no existe." };
+  await registrar({ userId: u.id, accion: "editar_nota_relacion", objeto: id });
+  await revalidarRelacion(rel.a, rel.b);
+  return { ok: true, mensaje: "Nota guardada." };
+}
+
+export async function borrarRelacion(id: string): Promise<Resultado> {
+  const u = await exigirUsuario();
+  if (!esUuid(id)) return { ok: false, mensaje: "Relación no válida." };
+  const [rel] = await db
+    .delete(schema.relaciones)
+    .where(eq(schema.relaciones.id, id))
+    .returning({ a: schema.relaciones.sujetoA, b: schema.relaciones.sujetoB });
+  if (!rel) return { ok: false, mensaje: "La relación no existe." };
+  await registrar({ userId: u.id, accion: "borrar_relacion", objeto: id, detalle: { a: rel.a, b: rel.b } });
+  await revalidarRelacion(rel.a, rel.b);
+  return { ok: true, mensaje: "Relación quitada." };
+}
+
+/* ─────────────── Catálogo de tipos de relación ─────────────── */
+
+export async function crearTipoRelacion(_: Resultado | null, fd: FormData): Promise<Resultado> {
+  const u = await exigirUsuario();
+  const nombre = texto(fd, "nombre", 60);
+  const clave = normalizar(nombre).slice(0, 40);
+  if (!nombre || !clave) return { ok: false, mensaje: "Falta el nombre." };
+
+  const [existe] = await db
+    .select({ id: schema.tiposRelacion.id })
+    .from(schema.tiposRelacion)
+    .where(eq(schema.tiposRelacion.clave, clave));
+  if (existe) return { ok: false, mensaje: `Ya hay un tipo de relación con la clave "${clave}".` };
+
+  await db.insert(schema.tiposRelacion).values({ clave, nombre, orden: 500 });
+  await registrar({ userId: u.id, accion: "crear_tipo_relacion", objeto: clave });
+  revalidatePath("/rasgos");
+  return { ok: true, mensaje: `Tipo "${nombre}" creado.` };
+}
+
+export async function renombrarTipoRelacion(id: number, _: Resultado | null, fd: FormData): Promise<Resultado> {
+  const u = await exigirUsuario();
+  const nombre = texto(fd, "nombre", 60);
+  if (!nombre) return { ok: false, mensaje: "El nombre no puede estar vacío." };
+  const [tipo] = await db
+    .update(schema.tiposRelacion)
+    .set({ nombre })
+    .where(eq(schema.tiposRelacion.id, id))
+    .returning({ clave: schema.tiposRelacion.clave });
+  if (!tipo) return { ok: false, mensaje: "Ese tipo no existe." };
+  await registrar({ userId: u.id, accion: "renombrar_tipo_relacion", objeto: tipo.clave });
+  revalidatePath("/rasgos");
+  return { ok: true, mensaje: "Guardado." };
+}
+
+export async function activarTipoRelacion(id: number, activo: boolean) {
+  const u = await exigirUsuario();
+  const [tipo] = await db
+    .update(schema.tiposRelacion)
+    .set({ activo })
+    .where(eq(schema.tiposRelacion.id, id))
+    .returning({ clave: schema.tiposRelacion.clave });
+  if (!tipo) return;
+  await registrar({ userId: u.id, accion: "activar_tipo_relacion", objeto: tipo.clave, detalle: { activo } });
+  revalidatePath("/rasgos");
 }
 
 /* ─────────────── Catálogo de rasgos ─────────────── */

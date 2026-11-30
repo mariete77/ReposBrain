@@ -1,5 +1,7 @@
+import { sql } from "drizzle-orm";
 import {
   bigint,
+  check,
   customType,
   boolean,
   index,
@@ -10,6 +12,7 @@ import {
   serial,
   text,
   timestamp,
+  unique,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -191,6 +194,52 @@ export const fotos = pgTable(
     index("fotos_proyecto_idx").on(t.proyectoId, t.createdAt),
     index("fotos_rasgos_gin").using("gin", t.rasgos),
     index("fotos_sujeto_idx").on(t.sujetoId),
+  ],
+);
+
+/**
+ * Tipo de relación entre dos sujetos (conocido, consorte, familiar…).
+ * Lo crea y edita el usuario desde /rasgos; la app no deduce ninguno.
+ */
+export const tiposRelacion = pgTable("tipos_relacion", {
+  id: serial("id").primaryKey(),
+  clave: text("clave").notNull().unique(),
+  nombre: text("nombre").notNull(),
+  activo: boolean("activo").notNull().default(true),
+  orden: integer("orden").notNull().default(100),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Relación entre dos sujetos del mismo proyecto, SIEMPRE creada a mano.
+ * No es dirigida: se guarda siempre con sujetoA < sujetoB (los uuid como
+ * texto) para que A–B y B–A sean la misma relación.
+ */
+export const relaciones = pgTable(
+  "relaciones",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    proyectoId: uuid("proyecto_id")
+      .notNull()
+      .references(() => proyectos.id, { onDelete: "cascade" }),
+    sujetoA: uuid("sujeto_a")
+      .notNull()
+      .references(() => sujetos.id, { onDelete: "cascade" }),
+    sujetoB: uuid("sujeto_b")
+      .notNull()
+      .references(() => sujetos.id, { onDelete: "cascade" }),
+    tipoId: integer("tipo_id")
+      .notNull()
+      .references(() => tiposRelacion.id, { onDelete: "restrict" }),
+    nota: text("nota"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("relaciones_par_tipo_uq").on(t.sujetoA, t.sujetoB, t.tipoId),
+    check("relaciones_distintas_ck", sql`${t.sujetoA} <> ${t.sujetoB}`),
+    index("relaciones_sujeto_a_idx").on(t.sujetoA),
+    index("relaciones_sujeto_b_idx").on(t.sujetoB),
+    index("relaciones_proyecto_idx").on(t.proyectoId),
   ],
 );
 

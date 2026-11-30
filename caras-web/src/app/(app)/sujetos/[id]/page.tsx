@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { db, schema } from "@/db";
 import { rasgosActivos } from "@/lib/analisis";
@@ -7,6 +7,7 @@ import { registrar } from "@/lib/auditoria";
 import { exigirUsuario } from "@/lib/sesion";
 import { etiqueta, NO_VISIBLE, type DefRasgo } from "@/lib/rasgos";
 import { AnadirFotos, BorrarSujeto, FormSujeto, FotosSujeto } from "@/componentes/sujetos";
+import { Relacionados, type GrupoRelaciones } from "@/componentes/relaciones";
 import type { RasgosFoto } from "@/db/schema";
 
 /** Texto legible de un valor combinado y en cuántas fotos aparece. */
@@ -58,6 +59,75 @@ export default async function Sujeto({ params }: PageProps<"/sujetos/[id]">) {
   ]);
   await registrar({ userId: u.id, accion: "ver_sujeto", objeto: id });
 
+  // Relaciones del sujeto (las crea siempre el usuario) y datos de los otros sujetos.
+  const [filasRel, tiposRelacion, otrosSujetos] = await Promise.all([
+    db
+      .select({
+        id: schema.relaciones.id,
+        nota: schema.relaciones.nota,
+        tipoId: schema.relaciones.tipoId,
+        tipo: schema.tiposRelacion.nombre,
+        tipoActivo: schema.tiposRelacion.activo,
+        a: schema.relaciones.sujetoA,
+        b: schema.relaciones.sujetoB,
+      })
+      .from(schema.relaciones)
+      .innerJoin(schema.tiposRelacion, eq(schema.tiposRelacion.id, schema.relaciones.tipoId))
+      .where(or(eq(schema.relaciones.sujetoA, id), eq(schema.relaciones.sujetoB, id)))
+      .orderBy(asc(schema.tiposRelacion.orden), asc(schema.tiposRelacion.id)),
+    db
+      .select({ id: schema.tiposRelacion.id, nombre: schema.tiposRelacion.nombre })
+      .from(schema.tiposRelacion)
+      .where(eq(schema.tiposRelacion.activo, true))
+      .orderBy(asc(schema.tiposRelacion.orden), asc(schema.tiposRelacion.id)),
+    db
+      .select({ id: schema.sujetos.id, nombre: schema.sujetos.nombre })
+      .from(schema.sujetos)
+      .where(and(eq(schema.sujetos.proyectoId, s.proyectoId), ne(schema.sujetos.id, id)))
+      .orderBy(asc(schema.sujetos.nombre)),
+  ]);
+
+  const otrosIds = [...new Set(filasRel.map((r) => (r.a === id ? r.b : r.a)))];
+  const nombres: { id: string; nombre: string }[] = [];
+  const primerasFotos: { sujetoId: string | null; id: string }[] = [];
+  if (otrosIds.length) {
+    const [n, f] = await Promise.all([
+      db
+        .select({ id: schema.sujetos.id, nombre: schema.sujetos.nombre })
+        .from(schema.sujetos)
+        .where(inArray(schema.sujetos.id, otrosIds)),
+      db
+        .select({ sujetoId: schema.fotos.sujetoId, id: schema.fotos.id })
+        .from(schema.fotos)
+        .where(inArray(schema.fotos.sujetoId, otrosIds))
+        .orderBy(asc(schema.fotos.createdAt)),
+    ]);
+    nombres.push(...n);
+    primerasFotos.push(...f);
+  }
+
+  const nombreOtro = new Map(nombres.map((o) => [o.id, o.nombre]));
+  const fotoOtro = new Map<string, string>();
+  for (const f of primerasFotos) if (f.sujetoId && !fotoOtro.has(f.sujetoId)) fotoOtro.set(f.sujetoId, f.id);
+
+  // Agrupadas por tipo, en el orden del catálogo (los tipos desactivados también salen).
+  const grupos: GrupoRelaciones[] = [];
+  const porTipo = new Map<number, GrupoRelaciones>();
+  for (const r of filasRel) {
+    let g = porTipo.get(r.tipoId);
+    if (!g) {
+      g = { tipoId: r.tipoId, tipo: r.tipo, activo: r.tipoActivo, relaciones: [] };
+      porTipo.set(r.tipoId, g);
+      grupos.push(g);
+    }
+    const otroId = r.a === id ? r.b : r.a;
+    g.relaciones.push({
+      id: r.id,
+      nota: r.nota,
+      otro: { id: otroId, nombre: nombreOtro.get(otroId) ?? "Sujeto", fotoId: fotoOtro.get(otroId) ?? null },
+    });
+  }
+
   const combinados = filasCombinadas(s.rasgos, fotos, defs);
 
   return (
@@ -86,9 +156,10 @@ export default async function Sujeto({ params }: PageProps<"/sujetos/[id]">) {
             <h2 className="titulo-display mb-3 text-2xl">Añadir fotos</h2>
             <AnadirFotos sujetoId={s.id} fotos={sueltas} />
           </div>
+          <Relacionados sujetoId={s.id} grupos={grupos} otros={otrosSujetos} tipos={tiposRelacion} />
         </section>
 
-        <aside className="space-y-4">
+        <aside className="min-w-0 space-y-4">
           <FormSujeto sujeto={{ id: s.id, nombre: s.nombre, notas: s.notas }} />
           <section className="tarjeta p-4" aria-labelledby="rasgos-combinados">
             <h2 id="rasgos-combinados" className="titulo-display mb-1 text-xl">Rasgos combinados</h2>
