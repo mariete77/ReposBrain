@@ -8,10 +8,14 @@ type Props = {
   defs: DefRasgo[];
   cuenta: Record<string, Record<string, number>>;
   proyectos?: { id: string; nombre: string }[];
+  /** La pestaña Sujetos no filtra por «revisada» (es cosa de cada foto). */
+  mostrarRevision?: boolean;
+  /** Texto de ayuda del buscador. */
+  buscandoEn?: string;
 };
 
 /** Chips de filtro. Guarda todo en la URL (?r.barba=barba_corta&r.color_ojos=azul) para poder compartir/volver. */
-export function PanelFiltros({ defs, cuenta, proyectos }: Props) {
+export function PanelFiltros({ defs, cuenta, proyectos, mostrarRevision = true, buscandoEn }: Props) {
   const router = useRouter();
   const ruta = usePathname();
   const sp = useSearchParams();
@@ -36,7 +40,10 @@ export function PanelFiltros({ defs, cuenta, proyectos }: Props) {
     });
   }
 
-  const activos = [...sp.keys()].filter((k) => k.startsWith("r.")).length + (sp.get("q") ? 1 : 0) + (sp.get("rev") ? 1 : 0);
+  const activos =
+    [...sp.keys()].filter((k) => k.startsWith("r.")).length +
+    (sp.get("q") ? 1 : 0) +
+    (mostrarRevision && sp.get("rev") ? 1 : 0);
 
   return (
     <div className={`space-y-6 transition-opacity ${pendiente ? "opacity-60" : ""}`}>
@@ -46,7 +53,7 @@ export function PanelFiltros({ defs, cuenta, proyectos }: Props) {
           navegar((p) => (texto.trim() ? p.set("q", texto.trim()) : p.delete("q")));
         }}
       >
-        <label className="etiqueta" htmlFor={`${uid}-q`}>Buscar en nombre, descripción o notas</label>
+        <label className="etiqueta" htmlFor={`${uid}-q`}>{buscandoEn ?? "Buscar en nombre, descripción o notas"}</label>
         <input id={`${uid}-q`} type="search" className="campo" placeholder="p. ej. Foto 1, cicatriz…" value={texto} onChange={(e) => setTexto(e.target.value)} />
       </form>
 
@@ -86,18 +93,20 @@ export function PanelFiltros({ defs, cuenta, proyectos }: Props) {
         );
       })}
 
-      <fieldset>
-        <legend className="mb-2 text-xs font-semibold uppercase tracking-wider text-suave">Revisión</legend>
-        <div className="flex gap-2">
-          {(["si", "no"] as const).map((v) => (
-            <button key={v} type="button" aria-pressed={sp.get("rev") === v}
-              className={`chip ${sp.get("rev") === v ? "chip-activo" : ""}`}
-              onClick={() => navegar((p) => (p.get("rev") === v ? p.delete("rev") : p.set("rev", v)))}>
-              {v === "si" ? "revisadas" : "sin revisar"}
-            </button>
-          ))}
-        </div>
-      </fieldset>
+      {mostrarRevision && (
+        <fieldset>
+          <legend className="mb-2 text-xs font-semibold uppercase tracking-wider text-suave">Revisión</legend>
+          <div className="flex gap-2">
+            {(["si", "no"] as const).map((v) => (
+              <button key={v} type="button" aria-pressed={sp.get("rev") === v}
+                className={`chip ${sp.get("rev") === v ? "chip-activo" : ""}`}
+                onClick={() => navegar((p) => (p.get("rev") === v ? p.delete("rev") : p.set("rev", v)))}>
+                {v === "si" ? "revisadas" : "sin revisar"}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
       {activos > 0 && (
         <button type="button" className="boton-sec w-full"

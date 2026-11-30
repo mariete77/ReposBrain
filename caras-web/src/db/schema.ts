@@ -135,6 +135,29 @@ export const proyectos = pgTable("proyectos", {
 export type ValorRasgo = { v: string | string[]; c: number; src: "ia" | "manual" };
 export type RasgosFoto = Record<string, ValorRasgo>;
 
+/**
+ * Un sujeto agrupa VARIAS fotos de la misma persona. Se crea SIEMPRE a mano:
+ * la app no compara caras ni sugiere coincidencias. Sus rasgos son la
+ * combinación de los de sus fotos (se recalculan al cambiar la agrupación).
+ */
+export const sujetos = pgTable(
+  "sujetos",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    proyectoId: uuid("proyecto_id")
+      .notNull()
+      .references(() => proyectos.id, { onDelete: "cascade" }),
+    nombre: text("nombre").notNull(),
+    notas: text("notas"),
+    rasgos: jsonb("rasgos").$type<RasgosFoto>().notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("sujetos_proyecto_idx").on(t.proyectoId, t.createdAt),
+    index("sujetos_rasgos_gin").using("gin", t.rasgos),
+  ],
+);
+
 export type EstadoFoto = "pendiente" | "analizando" | "hecho" | "error";
 
 export const fotos = pgTable(
@@ -151,6 +174,8 @@ export const fotos = pgTable(
     alto: integer("alto"),
     estado: text("estado").$type<EstadoFoto>().notNull().default("pendiente"),
     error: text("error"),
+    /** Sujeto al que el usuario ha asignado esta foto (nunca automático). */
+    sujetoId: uuid("sujeto_id").references(() => sujetos.id, { onDelete: "set null" }),
     rasgos: jsonb("rasgos").$type<RasgosFoto>().notNull().default({}),
     descripcion: text("descripcion"),
     notas: text("notas"),
@@ -165,6 +190,7 @@ export const fotos = pgTable(
   (t) => [
     index("fotos_proyecto_idx").on(t.proyectoId, t.createdAt),
     index("fotos_rasgos_gin").using("gin", t.rasgos),
+    index("fotos_sujeto_idx").on(t.sujetoId),
   ],
 );
 

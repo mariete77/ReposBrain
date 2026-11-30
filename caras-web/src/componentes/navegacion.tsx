@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 
 const ENLACES = [
   { href: "/", texto: "Buscar", activo: (p: string) => p === "/" },
-  { href: "/proyectos", texto: "Proyectos", activo: (p: string) => p.startsWith("/proyectos") || p.startsWith("/fotos") },
+  { href: "/proyectos", texto: "Proyectos", activo: (p: string) => p.startsWith("/proyectos") || p.startsWith("/fotos") || p.startsWith("/sujetos") },
   { href: "/rasgos", texto: "Rasgos", activo: (p: string) => p.startsWith("/rasgos") },
 ];
 

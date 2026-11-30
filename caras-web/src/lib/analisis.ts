@@ -1,10 +1,14 @@
 import "server-only";
-import { asc, eq, inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import sharp from "sharp";
 import { db, schema } from "@/db";
 import { leer } from "./almacen";
-import { confianzaMedia, type DefRasgo, fusionarRasgos, limpiarRespuestaIa } from "./rasgos";
+import { rasgosActivos } from "./catalogo";
+import { confianzaMedia, fusionarRasgos, limpiarRespuestaIa } from "./rasgos";
+import { recalcularSujeto } from "./sujetos";
 import { analizarImagen, VERSION_PROMPT } from "./vision";
+
+export { rasgosActivos };
 
 const FORMATOS = new Set(["jpeg", "png", "webp", "heif", "avif"]);
 
@@ -33,20 +37,6 @@ export async function procesarImagen(entrada: Buffer) {
   return { imagen, miniatura, ancho: info.width, alto: info.height };
 }
 
-export async function rasgosActivos(): Promise<DefRasgo[]> {
-  return db
-    .select({
-      clave: schema.rasgos.clave,
-      nombre: schema.rasgos.nombre,
-      tipo: schema.rasgos.tipo,
-      opciones: schema.rasgos.opciones,
-      ayuda: schema.rasgos.ayuda,
-    })
-    .from(schema.rasgos)
-    .where(eq(schema.rasgos.activo, true))
-    .orderBy(asc(schema.rasgos.orden), asc(schema.rasgos.id));
-}
-
 export async function analizarFoto(id: string): Promise<void> {
   const [foto] = await db.select().from(schema.fotos).where(eq(schema.fotos.id, id));
   if (!foto) return;
@@ -70,6 +60,8 @@ export async function analizarFoto(id: string): Promise<void> {
         analizadaEn: new Date(),
       })
       .where(eq(schema.fotos.id, id));
+    // Los rasgos del sujeto salen de los de sus fotos: si esta foto pertenece a uno, se recalcula.
+    if (foto.sujetoId) await recalcularSujeto(foto.sujetoId);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     await db.update(schema.fotos).set({ estado: "error", error: msg.slice(0, 500) }).where(eq(schema.fotos.id, id));

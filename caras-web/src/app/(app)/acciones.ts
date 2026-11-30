@@ -1,6 +1,6 @@
 "use server";
 
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { redirect } from "next/navigation";
@@ -11,6 +11,7 @@ import { analizarVarias, marcarPendientes, rasgosActivos } from "@/lib/analisis"
 import { registrar } from "@/lib/auditoria";
 import { confianzaMedia, motivoProhibido, normalizar, valoresPermitidos } from "@/lib/rasgos";
 import { exigirUsuario } from "@/lib/sesion";
+import { recalcularSujeto, recalcularSujetos } from "@/lib/sujetos";
 
 export type Resultado = { ok: boolean; mensaje?: string };
 
@@ -96,8 +97,11 @@ export async function guardarFoto(id: string, _: Resultado | null, fd: FormData)
       confianzaMedia: confianzaMedia(rasgos),
     })
     .where(eq(schema.fotos.id, id));
+  // Si la foto está en un sujeto, sus rasgos combinados cambian con ella.
+  if (foto.sujetoId) await recalcularSujeto(foto.sujetoId);
   await registrar({ userId: u.id, accion: "editar_foto", objeto: id });
   revalidatePath(`/fotos/${id}`);
+  if (foto.sujetoId) revalidatePath(`/sujetos/${foto.sujetoId}`);
   return { ok: true, mensaje: "Cambios guardados." };
 }
 
@@ -109,6 +113,8 @@ export async function borrarFoto(id: string) {
   await borrar(foto.claveImagen);
   await borrar(foto.claveMiniatura);
   await db.delete(schema.fotos).where(eq(schema.fotos.id, id));
+  // La foto ya no cuenta para los rasgos combinados de su sujeto.
+  if (foto.sujetoId) await recalcularSujeto(foto.sujetoId);
   await registrar({ userId: u.id, accion: "borrar_foto", objeto: id });
   redirect(`/proyectos/${foto.proyectoId}`);
 }
@@ -129,6 +135,135 @@ export async function reanalizarProyecto(proyectoId: string): Promise<Resultado>
   if (!esUuid(proyectoId)) return { ok: false };
   const filas = await db.select({ id: schema.fotos.id }).from(schema.fotos).where(eq(schema.fotos.proyectoId, proyectoId));
   return reanalizar(filas.map((f) => f.id));
+}
+
+/* ─────────────── Sujetos (agrupación SIEMPRE manual) ─────────────── */
+
+/**
+ * Crea un sujeto en un proyecto y le asigna fotos de ese mismo proyecto.
+ * La app nunca propone ni agrupa fotos sola: los ids los elige el usuario.
+ */
+export async function crearSujeto(proyectoId: string, nombre: string, fotoIds: string[] = []) {
+  const u = await exigirUsuario();
+  if (!esUuid(proyectoId)) return;
+  const limpio = nombre.trim().slice(0, 120);
+  if (!limpio) return;
+  const [proyecto] = await db
+    .select({ id: schema.proyectos.id })
+    .from(schema.proyectos)
+    .where(eq(schema.proyectos.id, proyectoId));
+  if (!proyecto) return;
+
+  const [sujeto] = await db
+    .insert(schema.sujetos)
+    .values({ proyectoId, nombre: limpio, rasgos: {} })
+    .returning({ id: schema.sujetos.id });
+
+  const ids = [...new Set(fotoIds.filter(esUuid))].slice(0, 500);
+  if (ids.length) {
+    await db
+      .update(schema.fotos)
+      .set({ sujetoId: sujeto.id })
+      .where(and(inArray(schema.fotos.id, ids), eq(schema.fotos.proyectoId, proyectoId)));
+    await recalcularSujeto(sujeto.id);
+  }
+
+  await registrar({ userId: u.id, accion: "crear_sujeto", objeto: sujeto.id, detalle: { proyecto: proyectoId, fotos: ids.length } });
+  revalidatePath(`/proyectos/${proyectoId}`);
+  redirect(`/sujetos/${sujeto.id}`);
+}
+
+export async function editarSujeto(id: string, _: Resultado | null, fd: FormData): Promise<Resultado> {
+  const u = await exigirUsuario();
+  if (!esUuid(id)) return { ok: false, mensaje: "Sujeto no válido." };
+  const nombre = texto(fd, "nombre", 120);
+  if (!nombre) return { ok: false, mensaje: "El nombre no puede estar vacío." };
+  const [sujeto] = await db
+    .update(schema.sujetos)
+    .set({ nombre, notas: texto(fd, "notas", 2000) || null })
+    .where(eq(schema.sujetos.id, id))
+    .returning({ proyectoId: schema.sujetos.proyectoId });
+  if (!sujeto) return { ok: false, mensaje: "El sujeto no existe." };
+  await registrar({ userId: u.id, accion: "editar_sujeto", objeto: id });
+  revalidatePath(`/sujetos/${id}`);
+  revalidatePath(`/proyectos/${sujeto.proyectoId}`);
+  return { ok: true, mensaje: "Guardado." };
+}
+
+/** Borra el sujeto; sus fotos NO se borran: quedan sueltas en el proyecto. */
+export async function borrarSujeto(id: string) {
+  const u = await exigirUsuario();
+  if (!esUuid(id)) return;
+  const [sujeto] = await db.select().from(schema.sujetos).where(eq(schema.sujetos.id, id));
+  if (!sujeto) return;
+  await db.update(schema.fotos).set({ sujetoId: null }).where(eq(schema.fotos.sujetoId, id));
+  await db.delete(schema.sujetos).where(eq(schema.sujetos.id, id));
+  await registrar({ userId: u.id, accion: "borrar_sujeto", objeto: id, detalle: { proyecto: sujeto.proyectoId } });
+  revalidatePath(`/proyectos/${sujeto.proyectoId}`);
+  redirect(`/proyectos/${sujeto.proyectoId}?ver=sujetos`);
+}
+
+/** Asigna al sujeto las fotos indicadas (solo fotos de su mismo proyecto). */
+export async function asignarFotos(sujetoId: string, fotoIds: string[]): Promise<Resultado> {
+  const u = await exigirUsuario();
+  if (!esUuid(sujetoId)) return { ok: false, mensaje: "Sujeto no válido." };
+  const [sujeto] = await db.select().from(schema.sujetos).where(eq(schema.sujetos.id, sujetoId));
+  if (!sujeto) return { ok: false, mensaje: "El sujeto no existe." };
+  const ids = [...new Set(fotoIds.filter(esUuid))].slice(0, 500);
+  if (!ids.length) return { ok: false, mensaje: "No has elegido ninguna foto." };
+
+  // Sujetos de los que hay que recalcular rasgos: el destino y los de origen.
+  const antes = await db
+    .select({ id: schema.fotos.id, sujetoId: schema.fotos.sujetoId })
+    .from(schema.fotos)
+    .where(and(inArray(schema.fotos.id, ids), eq(schema.fotos.proyectoId, sujeto.proyectoId)));
+  if (!antes.length) return { ok: false, mensaje: "Esas fotos no son de este proyecto." };
+
+  await db
+    .update(schema.fotos)
+    .set({ sujetoId })
+    .where(and(inArray(schema.fotos.id, antes.map((f) => f.id)), eq(schema.fotos.proyectoId, sujeto.proyectoId)));
+  await recalcularSujetos([sujetoId, ...antes.map((f) => f.sujetoId)]);
+
+  await registrar({ userId: u.id, accion: "asignar_fotos_sujeto", objeto: sujetoId, detalle: { fotos: antes.length } });
+  revalidatePath(`/sujetos/${sujetoId}`);
+  revalidatePath(`/proyectos/${sujeto.proyectoId}`);
+  return { ok: true, mensaje: `${antes.length} foto(s) añadida(s) al sujeto.` };
+}
+
+/** Saca una foto de su sujeto (la foto sigue en el proyecto). */
+export async function quitarFoto(fotoId: string): Promise<Resultado> {
+  return cambiarSujetoDeFoto(fotoId, null);
+}
+
+/** Cambia (o quita con null) el sujeto de una foto, siempre a mano. */
+export async function cambiarSujetoDeFoto(fotoId: string, sujetoId: string | null): Promise<Resultado> {
+  const u = await exigirUsuario();
+  if (!esUuid(fotoId)) return { ok: false, mensaje: "Foto no válida." };
+  const [foto] = await db.select().from(schema.fotos).where(eq(schema.fotos.id, fotoId));
+  if (!foto) return { ok: false, mensaje: "La foto no existe." };
+  const destino = sujetoId && esUuid(sujetoId) ? sujetoId : null;
+  if (destino) {
+    const [sujeto] = await db.select().from(schema.sujetos).where(eq(schema.sujetos.id, destino));
+    if (!sujeto || sujeto.proyectoId !== foto.proyectoId) {
+      return { ok: false, mensaje: "Ese sujeto no es de este proyecto." };
+    }
+  }
+  if (foto.sujetoId === destino) return { ok: true };
+
+  await db.update(schema.fotos).set({ sujetoId: destino }).where(eq(schema.fotos.id, fotoId));
+  await recalcularSujetos([foto.sujetoId, destino]);
+
+  await registrar({
+    userId: u.id,
+    accion: destino ? "asignar_fotos_sujeto" : "quitar_foto_sujeto",
+    objeto: destino ?? foto.sujetoId,
+    detalle: { foto: fotoId },
+  });
+  revalidatePath(`/fotos/${fotoId}`);
+  revalidatePath(`/proyectos/${foto.proyectoId}`);
+  for (const s of [foto.sujetoId, destino]) if (s) revalidatePath(`/sujetos/${s}`);
+  return { ok: true };
 }
 
 /* ─────────────── Catálogo de rasgos ─────────────── */
