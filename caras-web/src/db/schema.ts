@@ -153,6 +153,12 @@ export const sujetos = pgTable(
     nombre: text("nombre").notNull(),
     notas: text("notas"),
     rasgos: jsonb("rasgos").$type<RasgosFoto>().notNull().default({}),
+    /**
+     * Posición del sujeto en el mapa del proyecto (coordenadas del lienzo).
+     * null = todavía no lo ha colocado el usuario: el mapa lo pone en espiral.
+     */
+    mapaX: real("mapa_x"),
+    mapaY: real("mapa_y"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

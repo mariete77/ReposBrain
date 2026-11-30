@@ -284,7 +284,7 @@ export async function crearRelacion(
   otroSujetoId: string,
   tipoId: number,
   nota?: string,
-): Promise<Resultado> {
+): Promise<Resultado & { id?: string }> {
   const u = await exigirUsuario();
   if (!esUuid(sujetoId) || !esUuid(otroSujetoId)) return { ok: false, mensaje: "Sujeto no válido." };
   if (sujetoId === otroSujetoId) return { ok: false, mensaje: "Un sujeto no se puede relacionar consigo mismo." };
@@ -332,7 +332,7 @@ export async function crearRelacion(
 
   await registrar({ userId: u.id, accion: "crear_relacion", objeto: nueva?.id ?? null, detalle: { a, b, tipo: tipoId } });
   await revalidarRelacion(a, b);
-  return { ok: true, mensaje: "Relación añadida." };
+  return { ok: true, mensaje: "Relación añadida.", id: nueva?.id };
 }
 
 export async function editarNotaRelacion(id: string, _: Resultado | null, fd: FormData): Promise<Resultado> {
@@ -360,6 +360,27 @@ export async function borrarRelacion(id: string): Promise<Resultado> {
   await registrar({ userId: u.id, accion: "borrar_relacion", objeto: id, detalle: { a: rel.a, b: rel.b } });
   await revalidarRelacion(rel.a, rel.b);
   return { ok: true, mensaje: "Relación quitada." };
+}
+
+/* ─────────────── Mapa de relaciones ─────────────── */
+
+/**
+ * Guarda dónde ha dejado el usuario un sujeto en el mapa. Se llama al soltar
+ * el nodo, no en cada movimiento, y NO va a auditoría: colocar una tarjeta no
+ * cambia los datos del proyecto. Las posiciones son solo del mapa.
+ */
+export async function guardarPosicionSujeto(id: string, x: number, y: number): Promise<Resultado> {
+  await exigirUsuario();
+  if (!esUuid(id)) return { ok: false, mensaje: "Sujeto no válido." };
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return { ok: false, mensaje: "Posición no válida." };
+  const limitar = (v: number) => Math.round(Math.min(100000, Math.max(-100000, v)) * 100) / 100;
+  const [sujeto] = await db
+    .update(schema.sujetos)
+    .set({ mapaX: limitar(x), mapaY: limitar(y) })
+    .where(eq(schema.sujetos.id, id))
+    .returning({ id: schema.sujetos.id });
+  if (!sujeto) return { ok: false, mensaje: "El sujeto no existe." };
+  return { ok: true };
 }
 
 /* ─────────────── Catálogo de tipos de relación ─────────────── */

@@ -145,7 +145,12 @@ export default async function Sujeto({ params }: PageProps<"/sujetos/[id]">) {
           </p>
           {s.notas && <p className="mt-2 max-w-2xl text-sm">{s.notas}</p>}
         </div>
-        <BorrarSujeto sujeto={{ id: s.id, nombre: s.nombre }} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href={`/proyectos/${s.proyectoId}/mapa?foco=${s.id}`} className="boton-sec min-h-11">
+            Ver en el mapa
+          </Link>
+          <BorrarSujeto sujeto={{ id: s.id, nombre: s.nombre }} />
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">

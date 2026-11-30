@@ -19,6 +19,16 @@
   --piel: #fbf6ee;
   --ropa: #d9e3dc;
   --sombra: 0 1px 2px rgb(40 30 10 / 0.05), 0 8px 24px -12px rgb(40 30 10 / 0.18);
+  /* mapa de relaciones: paleta de tipos y trazos (derivada de los tokens) */
+  --mapa-tipo-1: var(--acento);
+  --mapa-tipo-2: var(--acento-2);
+  /* Respaldo si el navegador no entiende colores relativos. */
+  --mapa-tipo-3: color-mix(in oklab, var(--acento) 55%, var(--acento-2));
+  --mapa-tipo-4: color-mix(in oklab, var(--acento) 60%, var(--suave));
+  --mapa-tipo-5: color-mix(in oklab, var(--acento-2) 65%, var(--suave));
+  --mapa-tipo-6: color-mix(in oklab, var(--suave) 70%, var(--texto));
+  --mapa-punto: color-mix(in oklab, var(--suave) 45%, transparent);
+  --mapa-mascara: color-mix(in oklab, var(--fondo) 62%, transparent);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -38,6 +48,18 @@
     --piel: #26271f;
     --ropa: #243630;
     --sombra: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 30px -14px rgb(0 0 0 / 0.7);
+  }
+}
+
+
+/* La paleta de tipos del mapa: mismo tono y luminosidad que los acentos, con
+   el matiz girado, para que cuatro o cinco tipos se distingan entre sí. */
+@supports (color: oklch(from red l c h)) {
+  :root {
+    --mapa-tipo-3: oklch(from var(--acento) l c calc(h + 95));
+    --mapa-tipo-4: oklch(from var(--acento) l c calc(h + 200));
+    --mapa-tipo-5: oklch(from var(--acento-2) l c calc(h + 150));
+    --mapa-tipo-6: oklch(from var(--acento-2) l c calc(h + 255));
   }
 }
 
@@ -103,6 +125,12 @@ body {
     font-optical-sizing: auto;
     font-variation-settings: "SOFT" 50;
     letter-spacing: -0.02em;
+  }
+  /* Manuscrita (Caveat) para el mapa: etiquetas y nombres de las tarjetas. */
+  .manuscrita {
+    font-family: var(--font-caveat), ui-rounded, "Segoe UI", system-ui, cursive;
+    font-weight: 500;
+    letter-spacing: 0.01em;
   }
 }
 
@@ -211,5 +239,402 @@ body {
   @keyframes cajon-fondo {
     0% { --cajon-fondo: 1; }
     100% { --cajon-fondo: 0; }
+  }
+}
+
+/* ───────────── Mapa de relaciones (pizarra) ───────────── */
+.Mapa {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 15rem); /* respaldo: el JS lo ajusta al alto real */
+  min-height: 340px;
+  overflow: hidden;
+  border: 1px solid var(--borde);
+  border-radius: 18px;
+  background: var(--fondo-2);
+  box-shadow: var(--sombra);
+}
+.Mapa:fullscreen,
+.Mapa--fija {
+  height: 100dvh !important;
+  width: 100vw;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.Mapa--fija {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+
+.Mapa-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--borde);
+  background: var(--superficie);
+}
+.Mapa-punto {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: var(--color-tipo, var(--acento));
+}
+.Mapa .chip[data-oculto] {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+.Mapa .chip[data-oculto] .Mapa-punto {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--color-tipo, var(--acento));
+}
+.Mapa-lienzo {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.Mapa-ayuda {
+  flex: none;
+  padding: 8px 12px;
+  border-top: 1px solid var(--borde);
+  background: var(--superficie);
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--suave);
+}
+
+/* React Flow: los controles y el minimapa también siguen los tokens */
+.Mapa .react-flow__controls {
+  overflow: hidden;
+  border-radius: 12px;
+  box-shadow: var(--sombra);
+}
+.Mapa .react-flow__controls-button {
+  width: 44px;
+  height: 44px;
+  background: var(--superficie);
+  border-bottom-color: var(--borde);
+  color: var(--texto);
+}
+.Mapa .react-flow__controls-button:hover {
+  background: var(--chip);
+}
+.Mapa .react-flow__controls-button svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+}
+.Mapa .react-flow__minimap {
+  overflow: hidden;
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  box-shadow: var(--sombra);
+}
+.Mapa .react-flow__attribution {
+  background: var(--superficie);
+  border-radius: 6px 0 0;
+  font-size: 10px;
+}
+.Mapa .react-flow__attribution a {
+  color: var(--suave);
+}
+.Mapa .react-flow__node {
+  cursor: grab;
+}
+.Mapa .react-flow__node.dragging {
+  cursor: grabbing;
+}
+
+/* Tarjeta de sujeto */
+.nodo-mapa {
+  position: relative;
+  width: 156px;
+  height: 200px;
+}
+.nodo-mapa-hoja {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--superficie);
+  color: var(--trazo);
+  box-shadow: var(--sombra);
+  transition: box-shadow 0.15s, opacity 0.2s;
+}
+.nodo-mapa-marco {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+  color: color-mix(in oklab, var(--trazo) 65%, transparent);
+}
+.nodo-mapa-foto {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 116px;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  background: var(--chip);
+  cursor: zoom-in;
+}
+.nodo-mapa-foto img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+.nodo-mapa-sin-foto {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  font-family: var(--font-caveat), cursive;
+  font-size: 40px;
+  color: var(--suave);
+}
+.nodo-mapa-lupa {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--superficie) 85%, transparent);
+  color: var(--texto);
+  font-size: 12px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.nodo-mapa:hover .nodo-mapa-lupa,
+.nodo-mapa-foto:focus-visible .nodo-mapa-lupa {
+  opacity: 1;
+}
+.nodo-mapa-pie {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 0 2px;
+}
+.nodo-mapa-nombre {
+  display: block;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  padding: 0;
+  font-family: var(--font-caveat), cursive;
+  font-size: 21px;
+  font-weight: 500;
+  line-height: 1.05;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--texto);
+  cursor: pointer;
+}
+.nodo-mapa-cuenta {
+  font-size: 11px;
+  color: var(--suave);
+}
+.nodo-mapa[data-resaltado] .nodo-mapa-hoja {
+  box-shadow: 0 0 0 3px var(--acento), var(--sombra);
+}
+.nodo-mapa[data-apagado] {
+  opacity: 0.55;
+}
+
+/* Asas de conexión: 42 px de zona táctil, 14 px de círculo visible */
+.Mapa .asa-mapa {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--acento);
+  border-radius: 999px;
+  background: var(--superficie);
+  opacity: 0.6;
+  transition: opacity 0.15s, transform 0.15s;
+}
+.Mapa .asa-mapa::after {
+  content: "";
+  position: absolute;
+  inset: -14px;
+  border-radius: 999px;
+}
+.Mapa .nodo-mapa:hover .asa-mapa,
+.Mapa .asa-mapa:hover,
+.Mapa .asa-mapa.connectionindicator:hover,
+.Mapa .asa-mapa.connectingfrom,
+.Mapa .asa-mapa.connectingto {
+  opacity: 1;
+}
+.Mapa .react-flow__connection-path {
+  stroke: var(--acento);
+}
+
+/* Etiqueta del tipo sobre la arista */
+.arista-mapa-etiqueta {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 2px 11px;
+  border: 1.5px solid;
+  border-radius: 999px;
+  background: var(--superficie);
+  box-shadow: var(--sombra);
+  font-size: 15px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.arista-mapa-etiqueta::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 999px;
+}
+.arista-mapa-etiqueta:hover,
+.arista-mapa-etiqueta[data-abierta] {
+  background: var(--chip);
+  box-shadow: 0 0 0 2px color-mix(in oklab, currentColor 35%, transparent), var(--sombra);
+}
+
+/* Panel de una relación */
+.PanelArista {
+  position: absolute;
+  z-index: 12;
+  right: 8px;
+  bottom: 8px;
+  left: 8px;
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+  padding: 14px;
+}
+@media (min-width: 640px) {
+  .PanelArista {
+    left: auto;
+    width: 21rem;
+  }
+}
+
+/* Diálogo (nativo) para crear una relación */
+.dialogo-mapa {
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  width: min(28rem, calc(100vw - 2rem));
+  color: var(--texto);
+}
+.dialogo-mapa::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+
+/* Visor de fotos */
+.visor-mapa {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: color-mix(in oklab, var(--fondo) 14%, #0a0b08);
+  color: #f4f1e9;
+}
+.visor-mapa[open] {
+  display: flex;
+  flex-direction: column;
+}
+.visor-mapa::backdrop {
+  background: #000;
+}
+.visor-mapa-barra {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+}
+.visor-mapa-barra .boton-sec {
+  color: var(--texto);
+}
+.visor-mapa-barra .text-suave {
+  color: color-mix(in oklab, #f4f1e9 65%, transparent);
+}
+.visor-mapa-foto {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none;
+  cursor: zoom-in;
+}
+.visor-mapa-imagen {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  transform-origin: center;
+  transition: transform 0.1s ease-out;
+  user-select: none;
+  -webkit-user-drag: none;
+  will-change: transform;
+}
+.visor-mapa-flecha {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  display: grid;
+  width: 52px;
+  height: 52px;
+  place-items: center;
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--superficie) 82%, transparent);
+  color: var(--texto);
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+}
+.visor-mapa-flecha--antes {
+  left: 8px;
+}
+.visor-mapa-flecha--despues {
+  right: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nodo-mapa-hoja,
+  .nodo-mapa-lupa,
+  .Mapa .asa-mapa,
+  .visor-mapa-imagen {
+    transition: none;
   }
 }
