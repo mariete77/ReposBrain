@@ -116,12 +116,14 @@ function Lienzo({
   const [aristaSel, setAristaSel] = useState<string | null>(null);
   const [visor, setVisor] = useState<string | null>(null);
   const [foco, setFoco] = useState<string | null>(focoInicial);
-  const [miniMapa, setMiniMapa] = useState(true);
+  // null = automático: visible en escritorio, oculto en el móvil (tapa las tarjetas).
+  const [miniMapaElegido, setMiniMapa] = useState<boolean | null>(null);
   const [falsoCompleto, setFalsoCompleto] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const enCompleto = useSyncExternalStore(suscribirPantallaCompleta, leerPantallaCompleta, () => false);
   // En el móvil el minimapa se hace pequeño para no tapar las tarjetas.
   const pantallaPequena = useSyncExternalStore(suscribirPequena, leerPequena, () => false);
+  const miniMapa = miniMapaElegido ?? !pantallaPequena;
   const { fitView, getViewport } = useReactFlow();
   const nodosListos = useNodesInitialized();
 
@@ -298,7 +300,7 @@ function Lienzo({
             type="button"
             className="boton-sec min-h-11 min-w-11 px-3"
             aria-pressed={miniMapa}
-            onClick={() => setMiniMapa((v) => !v)}
+            onClick={() => setMiniMapa(!miniMapa)}
             title="Mostrar u ocultar el minimapa"
             aria-label={`${miniMapa ? "Ocultar" : "Mostrar"} el minimapa`}
           >
