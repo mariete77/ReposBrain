@@ -3,12 +3,13 @@ import { NO_VISIBLE, type DefRasgo } from "./rasgos";
 
 /**
  * Cómo se combinan los rasgos de las fotos de un sujeto (función pura, sin BD):
- *  - Si alguna foto tiene el rasgo corregido a mano, gana ese valor (el de mayor
+ *  - En "opciones"/"si_no", si alguna foto lo tiene corregido a mano, gana ese valor (el de mayor
  *    confianza si hay varios; en empate, el primero).
  *  - Si no, en "opciones" y "si_no" gana el valor visible de mayor confianza; si
  *    todas las fotos lo dan por no visible (o no lo traen), el combinado es
  *    "no_visible".
- *  - En "multiple" se unen los valores que alguna foto ve con confianza ≥ 0.6.
+ *  - En "multiple" se unen los valores de cada foto: los corregidos a mano siempre
+ *    y los de la IA si su confianza es ≥ 0.6.
  * Nada de esto compara caras: solo agrega lo que ya está en cada foto.
  */
 
@@ -27,20 +28,19 @@ function listaDe(v: string | string[]): string[] {
 
 function combinarRasgo(valores: ValorRasgo[], tipo: DefRasgo["tipo"]): ValorRasgo {
   const manuales = valores.filter((v) => v.src === "manual");
-  if (manuales.length) {
-    const elegido = primeroMayorC(manuales);
-    return tipo === "multiple"
-      ? { v: [...listaDe(elegido.v)], c: elegido.c, src: "manual" }
-      : { v: elegido.v, c: elegido.c, src: "manual" };
-  }
 
   if (tipo === "multiple") {
-    const conConfianza = valores.filter((v) => v.c >= C_MINIMA_MULTIPLE);
-    const union = [...new Set(conConfianza.flatMap((v) => listaDe(v.v)))];
-    const c = conConfianza.length
-      ? conConfianza.reduce((suma, v) => suma + v.c, 0) / conConfianza.length
-      : confianzaMaxima(valores);
-    return { v: union, c, src: "ia" };
+    // Cada foto aporta lo suyo: una corrección manual vale para SU foto y no
+    // borra lo que la IA ve en las demás (cicatriz en una + tatuaje en otra).
+    const usadas = valores.filter((v) => v.src === "manual" || v.c >= C_MINIMA_MULTIPLE);
+    const union = [...new Set(usadas.flatMap((v) => listaDe(v.v)))];
+    const c = usadas.length ? usadas.reduce((suma, v) => suma + v.c, 0) / usadas.length : confianzaMaxima(valores);
+    return { v: union, c, src: manuales.length ? "manual" : "ia" };
+  }
+
+  if (manuales.length) {
+    const elegido = primeroMayorC(manuales);
+    return { v: elegido.v, c: elegido.c, src: "manual" };
   }
 
   const visibles = valores.filter((v) => typeof v.v === "string" && v.v !== NO_VISIBLE);

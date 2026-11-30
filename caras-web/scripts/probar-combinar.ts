@@ -134,15 +134,16 @@ prueba("multiple: sin valores por encima del umbral → lista vacía y la mayor 
   assert.deepEqual(r.marcas, { v: [], c: 0.55, src: "ia" });
 });
 
-prueba("multiple: lo manual manda y conserva su lista", () => {
+prueba("multiple: lo manual se suma a lo que la IA ve en otras fotos", () => {
   const r = combinarRasgos(
     [
-      { marcas: { v: ["cicatriz", "tatuaje"], c: 0.9, src: "ia" } },
-      { marcas: { v: ["lunar_visible"], c: 1, src: "manual" } },
+      { marcas: { v: ["tatuaje"], c: 0.9, src: "ia" } },
+      { marcas: { v: ["cicatriz"], c: 1, src: "manual" } },
+      { marcas: { v: ["lunar_visible"], c: 0.4, src: "ia" } }, // por debajo del umbral
     ],
     defs,
   );
-  assert.deepEqual(r.marcas, { v: ["lunar_visible"], c: 1, src: "manual" });
+  assert.deepEqual(r.marcas, { v: ["tatuaje", "cicatriz"], c: 0.95, src: "manual" });
 });
 
 prueba("sin fotos: combinado vacío", () => {
